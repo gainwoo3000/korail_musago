@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 
 using System;
 using System.Drawing;
@@ -14,7 +14,7 @@ class Musago : Form {
     Label summary, heading;
     Button prev, next;
     bool updating;
-    DateTime Earliest { get { return today.AddDays(-999); } }
+    DateTime Earliest { get { return repeat.Checked?today.AddDays(-999):DateTime.MinValue.AddMonths(1); } }
     static DateTime MonthOf(DateTime d) { return new DateTime(d.Year,d.Month,1); }
     Label Caption(string s,int x,int y,int w,int h,float size,bool bold) {
         Label l=new Label {Text=s, Bounds=new Rectangle(x,y,w,h),TextAlign=ContentAlignment.MiddleCenter,
@@ -35,7 +35,7 @@ class Musago : Form {
         Text="무사고 일수 설정";
         FormBorderStyle=FormBorderStyle.FixedSingle;
         MaximizeBox=false; StartPosition=FormStartPosition.CenterScreen;
-        ClientSize=new Size(504,650); BackColor=Color.White; ForeColor=ink;
+        ClientSize=new Size(504, 578); BackColor=Color.White; ForeColor=ink;
         summary=Caption("",0,0,504,66,17,true);
         summary.BackColor=ink; summary.ForeColor=Color.White;
         prev=MakeButton("◀",28,79,48,38);
@@ -46,22 +46,22 @@ class Musago : Form {
         heading=Caption("",100,79,304,38,21,true);
         for(int i=0;i<7;i++) Caption("일월화수목금토"[i].ToString(),28+i*64,122,64,32,14,true).ForeColor=DayColor(i);
         for(int i=0;i<42;i++){
-            Button b=cells[i]=MakeButton("",30+i%7*64,156+i/7*42,60,39);
+            Button b=cells[i]=MakeButton("",30+i%7*64,156+i/7*34,60,32);
             b.Click+=delegate {SetDate((DateTime)b.Tag,true);};
         }
-        Button reset=MakeButton("오늘로 설정",330,412,146,34); reset.ForeColor=blue;
+        Button reset=MakeButton("오늘로 설정",330,362,146,34); reset.ForeColor=blue;
         reset.Click+=delegate {SetDate(today,true);};
-        Caption("",28,453,448,1,12,false).BackColor=Color.Gainsboro;
-        Caption("수동으로 설정",28,474,150,48,17,true).TextAlign=ContentAlignment.MiddleLeft;
-        Caption("무사고",164,474,68,48,17,false);
-        days.MaxLength=4;
+        Caption("",28,400,448,1,12,false).BackColor=Color.Gainsboro;
+        Caption("수동으로 설정",28, 410,150,48,17,true).TextAlign=ContentAlignment.MiddleLeft;
+        Caption("무사고",164, 410,68,48,17,false);
+        days.MaxLength=7;
         days.Font=new Font("Malgun Gothic",23,FontStyle.Bold,GraphicsUnit.Pixel);
         days.ForeColor=blue; days.TextAlign=HorizontalAlignment.Center;
-        days.SetBounds(236,479,93,40); days.AccessibleName="무사고 일수";
+        days.SetBounds(236, 415,93,40); days.AccessibleName="무사고 일수";
         Controls.Add(days);
-        Caption("일",329,474,32,48,17,false);
-        Button up=MakeButton("▲",365,474,52,48);
-        Button down=MakeButton("▼",424,474,52,48);
+        Caption("일",329, 410,32,48,17,false);
+        Button up=MakeButton("▲",365, 410,52,48);
+        Button down=MakeButton("▼",424, 410,52,48);
         foreach(Button b in new Button[]{up,down}){
             b.BackColor=Color.AliceBlue; b.ForeColor=blue;
             b.Font=new Font("Malgun Gothic",24,GraphicsUnit.Pixel);
@@ -71,7 +71,7 @@ class Musago : Form {
         days.KeyPress+=delegate(object o,KeyPressEventArgs e){e.Handled=!char.IsControl(e.KeyChar) && !char.IsDigit(e.KeyChar);};
         days.TextChanged+=delegate {
             int n;
-            if(!updating && int.TryParse(days.Text,out n) && n>=1 && n<=1000)
+            if(!updating && int.TryParse(days.Text,out n) && n>=1 && n<=Limit)
                 SetDate(today.AddDays(1-n),false);
         };
         days.KeyDown+=delegate(object sender,KeyEventArgs e){
@@ -80,14 +80,40 @@ class Musago : Form {
             }
         };
         days.Validated+=delegate {Commit();};
-        Button run=MakeButton("실행",28,539,150,52);
+        Button run=MakeButton("실행",28, 469,150,46);
         run.BackColor=blue; run.ForeColor=Color.White;
         run.FlatAppearance.MouseOverBackColor=ink;
         run.Font=new Font("Malgun Gothic",20,FontStyle.Bold,GraphicsUnit.Pixel);
         run.Click+=delegate{Launch();};
-        Caption("ESC를 누르면 전체 화면이 종료됩니다.",182,539,309,52,15,true).ForeColor=Color.Firebrick;
-        CheckBox auto=new CheckBox{Text="컴퓨터 실행시 자동 시작",Bounds=new Rectangle(28,600,440,40)};
-        Controls.Add(auto);
+        Caption("ESC를 누르면 설정으로 돌아갑니다.",182, 469,309,46,15,true).ForeColor=Color.Firebrick;
+        CheckBox auto=new CheckBox{Text="컴퓨터 실행시 자동 시작",Bounds=new Rectangle(14,76,420,34)};
+        Button toggle=MakeButton("설정 펼치기  ▼",28, 528,448,38);
+        toggle.Name="toggle";
+        toggle.BackColor=Color.AliceBlue;
+        toggle.ForeColor=blue;
+        Panel options=new Panel{Bounds=new Rectangle(28, 566,448,116),BackColor=Color.AliceBlue,Visible=false};
+        Controls.Add(options);
+        Label cycle=Caption("1,000일 다음 날",7,40,132,32,15,true);
+        options.Controls.AddRange(new Control[]{full,ratio,cycle,keep,repeat,auto});
+        toggle.Click+=delegate{
+            bool open=!options.Visible;
+            SuspendLayout();
+            AutoScrollPosition=Point.Empty;
+            options.Visible=open;
+            toggle.Text=open?"설정 접기  ▲":"설정 펼치기  ▼";
+            Rectangle area=Screen.FromControl(this).WorkingArea;
+            int wanted=(open?options.Bottom:toggle.Bottom)+12;
+            int available=area.Height-(Height-ClientSize.Height);
+            AutoScroll=wanted>available;
+            ClientSize=new Size(504+(AutoScroll?SystemInformation.VerticalScrollBarWidth:0),Math.Min(available,wanted));
+            Top=Math.Max(area.Top,Math.Min(Top,area.Bottom-Height));
+            ResumeLayout(true);
+            if(AutoScroll)ScrollControlIntoView(options);
+        };
+        LoadOptions();
+        ratio.Enabled=!full.Checked;
+        ratio.CheckedChanged+=delegate{SaveOptions();};
+        full.CheckedChanged+=delegate{ratio.Enabled=!full.Checked;SaveOptions();};        repeat.CheckedChanged+=delegate{SetDate(CurrentStart(),true);SaveOptions();};
         string shortcut=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup),AppName+".lnk");
         auto.Checked=File.Exists(shortcut);
         auto.Click+=delegate{
@@ -103,7 +129,7 @@ class Musago : Form {
                 first=saved;
             else first=today;
         }catch(Exception ex){MessageBox.Show(ex.Message);first=today;}
-        SetDate(Clamp(first),true);
+        SetDate(CurrentStart(),true);
         SaveDate();
         timer.Interval=3000;
         timer.Tick+=delegate{RefreshDate(DateTime.Today);};
@@ -123,6 +149,40 @@ class Musago : Form {
     readonly Timer timer=new Timer();
     Board board;
     bool warned;
+    readonly CheckBox full=new CheckBox{Text="전체 화면",Checked=false,Bounds=new Rectangle(14,4,130,32)};
+    readonly RadioButton keep=new RadioButton{Text="1,001일로 계속",Checked=false,Bounds=new Rectangle(145,40,146,32)};
+    readonly RadioButton repeat=new RadioButton{Text="1일로 다시 시작",Checked=true,Bounds=new Rectangle(292,40,156,32)};
+    readonly CheckBox ratio=new CheckBox{Text="PIP 사진 비율 유지",Checked=true,Bounds=new Rectangle(158,4,270,32)};
+    Rectangle pipBounds;
+    int Limit {get{return (today-Earliest).Days+1;}}
+    DateTime CurrentStart(){
+        if(first>today)return today;
+        return repeat.Checked?today.AddDays(-((today-first).Days%1000)):Clamp(first);
+    }
+    void LoadOptions(){
+        try{
+            if(!File.Exists(file+".options"))return;
+            string[] data=File.ReadAllLines(file+".options");
+            if(data.Length<3)return;
+            ratio.Checked=data.Length<4 || data[3]!="stretch";
+            full.Checked=data[0]=="full";
+            if(data[1]=="keep")keep.Checked=true; else repeat.Checked=true;
+            pipBounds=(Rectangle)new RectangleConverter().ConvertFromInvariantString(data[2]);
+        }catch(Exception){pipBounds=Rectangle.Empty;}
+    }
+    void SaveOptions(){
+        try{
+            File.WriteAllLines(file+".options",new string[]{full.Checked?"full":"pip",repeat.Checked?"repeat":"keep",new RectangleConverter().ConvertToInvariantString(pipBounds),ratio.Checked?"fit":"stretch"});
+        }catch(Exception ex){MessageBox.Show("표시 설정 저장 실패\n"+ex.Message);}
+    }
+    Rectangle DisplayBounds(){
+        Screen target=Screen.FromControl(this);
+        if(full.Checked)return target.Bounds;
+        foreach(Screen s in Screen.AllScreens)
+            if(s.Bounds.Contains(pipBounds) && pipBounds.Width>=210 && pipBounds.Height>=140)
+                return board.FitPip(s.Bounds,pipBounds);
+        return board.FitPip(target.WorkingArea,Rectangle.Empty);
+    }
     void SaveDate(){
         try{
             Directory.CreateDirectory(Path.GetDirectoryName(file));
@@ -136,13 +196,17 @@ class Musago : Form {
     void RefreshDate(DateTime date){
         if(today==date)return;
         today=date;
-        SetDate(Clamp(first),true);
+        SetDate(CurrentStart(),true);
         if(board!=null)board.Display((today-first).Days+1);
     }
     void Launch(){
         Commit(); RefreshDate(DateTime.Today); SaveDate();
-        using(board=new Board()){
-            board.Bounds=Screen.FromControl(this).Bounds;
+        using(board=new Board(!full.Checked,ratio.Checked)){
+            board.Bounds=DisplayBounds();
+            if(!full.Checked){
+                board.ResizeEnd+=delegate{pipBounds=board.Bounds;SaveOptions();};
+                board.FormClosing+=delegate{pipBounds=board.Bounds;SaveOptions();};
+            }
             if(Opacity==0)board.Opacity=0;
             board.Display((today-first).Days+1);
             Hide();
@@ -156,7 +220,7 @@ class Musago : Form {
     void Commit(){
         int n;
         if(!int.TryParse(days.Text,out n)) n=(today-first).Days+1;
-        SetDate(today.AddDays(1-Math.Max(1,Math.Min(1000,n))),true);
+        SetDate(today.AddDays(1-Math.Max(1,Math.Min(Limit,n))),true);
     }
     Color DayColor(int i){return i==0?Color.Firebrick:i==6?blue:ink;}
     void SetDate(DateTime d,bool sync){
@@ -190,19 +254,36 @@ class Musago : Form {
         string path=test?Path.GetTempFileName():Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),AppName,"start.txt");
         using(Musago f=new Musago(path)){
             if(test){
+                if(f.full.Checked || !f.repeat.Checked || f.keep.Checked)return 13;
+                f.ratio.Checked=false;
+                f.full.Checked=true;
+                f.keep.Checked=true;
                 DateTime now=f.today;
                 f.days.Text="123"; f.Commit();
                 using(Musago restored=new Musago(path)){
+                    if(restored.ratio.Checked || !restored.full.Checked || !restored.keep.Checked || restored.repeat.Checked)return 14;
                     if(restored.days.Text!="123")return 1;
                     restored.RefreshDate(now.AddDays(4));
                     if(restored.days.Text!="127")return 2;
                     restored.timer.Dispose();
                 }
                 f.Step(-1); if(f.days.Text!="122")return 3;
-                f.days.Text="1000"; f.Step(1); if(f.days.Text!="1000")return 4;
+                f.days.Text="1000"; f.Step(1); if(f.days.Text!="1001")return 4;
+                f.full.Checked=false;
+                f.repeat.Checked=true;
+                if(f.days.Text!="1")return 9;
+                f.days.Text="1000";
+                using(Musago check=new Musago(path)){
+                    if(check.full.Checked || !check.repeat.Checked || check.days.Text!="1000")return 10;
+                    check.RefreshDate(now.AddDays(1));
+                    if(check.days.Text!="1")return 11;
+                    check.RefreshDate(now.AddDays(2004));
+                    if(check.days.Text!="4")return 12;
+                    check.timer.Dispose();
+                }
                 using(Board view=new Board()){
                     view.ClientSize=new Size(922,614);
-                    foreach(int n in new int[]{1,234,567,890,1000}){
+                    foreach(int n in new int[]{1,234,567,890,1000,1001,8888,9999,12345}){
                         view.Display(n);
                         using(Bitmap bmp=new Bitmap(922,614)){
                             view.DrawToBitmap(bmp,view.ClientRectangle);
@@ -217,7 +298,7 @@ class Musago : Form {
                 }));
                 f.Launch();
                 if(!f.Visible || f.board!=null)return 6;
-                f.timer.Dispose(); File.Delete(path);
+                f.timer.Dispose(); File.Delete(path); File.Delete(path+".options");
                 if(Array.IndexOf(args,"--shortcut-test")>=0){
                     try{
                         CreateShortcut(path+".lnk");
@@ -235,6 +316,10 @@ class Musago : Form {
         return 0;
     }
 }
+
+
+
+
 
 
 
