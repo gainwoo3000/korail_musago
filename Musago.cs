@@ -197,7 +197,7 @@ class Musago : Form {
         if(today==date)return;
         today=date;
         SetDate(CurrentStart(),true);
-        if(board!=null)board.Display((today-first).Days+1);
+        if(board!=null)board.Display(first,today);
     }
     void Launch(){
         Commit(); RefreshDate(DateTime.Today); SaveDate();
@@ -208,7 +208,7 @@ class Musago : Form {
                 board.FormClosing+=delegate{pipBounds=board.Bounds;SaveOptions();};
             }
             if(Opacity==0)board.Opacity=0;
-            board.Display((today-first).Days+1);
+            board.Display(first,today);
             Hide();
             try{board.ShowDialog();}
             finally{board=null;Show();Activate();}
@@ -284,7 +284,7 @@ class Musago : Form {
                 using(Board view=new Board()){
                     view.ClientSize=new Size(922,614);
                     foreach(int n in new int[]{1,234,567,890,1000,1001,8888,9999,12345}){
-                        view.Display(n);
+                        view.Display(now.AddDays(1-n),now);
                         using(Bitmap bmp=new Bitmap(922,614)){
                             view.DrawToBitmap(bmp,view.ClientRectangle);
                             if(bmp.GetPixel(20,20).ToArgb()==Color.Black.ToArgb())return 5;

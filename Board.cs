@@ -89,7 +89,8 @@ sealed class Board : Form {
         return new Rectangle(Math.Max(area.Left,Math.Min(x,area.Right-w)),
                              Math.Max(area.Top,Math.Min(y,area.Bottom-h)),w,h);
     }
-    public void Display(int count){
+    public void Display(DateTime start, DateTime today){
+        int count=(today.Date-start.Date).Days+1;
         if(frame!=null) frame.Dispose();
         frame=new Bitmap(background);
         using(Graphics g=Graphics.FromImage(frame)){
@@ -105,6 +106,21 @@ sealed class Board : Form {
                 int cy=n<5?264:616;
                 g.DrawImage(digits,new Rectangle(cx-step/2,253,step,125),
                     new Rectangle(centers[n%5]-150,cy-154,300,308),GraphicsUnit.Pixel);
+            }
+            // Render the date and counter from the same day-one value.
+            string label="시작일: "+start.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            using(GraphicsPath strip=new GraphicsPath())
+            using(Font font=new Font("Malgun Gothic",26,FontStyle.Bold,GraphicsUnit.Pixel))
+            using(StringFormat format=new StringFormat()){
+                strip.AddArc(299,567,38,38,90,180);
+                strip.AddArc(585,567,38,38,270,180);
+                strip.CloseFigure();
+                g.FillPath(Brushes.White,strip);
+                format.Alignment=format.LineAlignment=StringAlignment.Center;
+                format.FormatFlags=StringFormatFlags.NoWrap;
+                g.DrawString(label,font,Brushes.Red,new RectangleF(299,566,324,39),format);
             }
         }
         Invalidate();
